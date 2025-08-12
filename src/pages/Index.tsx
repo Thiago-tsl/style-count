@@ -1,4 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useEffect } from 'react'
+import type { Session } from '@supabase/supabase-js'
+import { supabase } from '@/integrations/supabase/client'
+import { AuthForm } from '@/components/auth/AuthForm'
 import { AddProductDialog } from '@/components/inventory/AddProductDialog'
 import { ProductCard } from '@/components/inventory/ProductCard'
 import type { Categoria, Product } from '@/types/product'
@@ -19,6 +22,21 @@ const Index = () => {
   const [cat, setCat] = useState<'todas' | Categoria>('todas')
   const { toast } = useToast()
 
+  // Auth state
+  const [session, setSession] = useState<Session | null>(null)
+  const [authReady, setAuthReady] = useState(false)
+
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session)
+    })
+
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session)
+    }).finally(() => setAuthReady(true))
+
+    return () => subscription.unsubscribe()
+  }, [])
   const filtered = useMemo(() => {
     return products.filter((p) => {
       const matchesCat = cat === 'todas' || p.categoria === cat
@@ -35,6 +53,26 @@ const Index = () => {
   const inc = (id: string) => setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, quantidade: p.quantidade + 1 } : p)))
   const dec = (id: string) => setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, quantidade: Math.max(0, p.quantidade - 1) } : p)))
   const del = (id: string) => setProducts((prev) => prev.filter((p) => p.id !== id))
+
+  if (!authReady) {
+    return (
+      <main className="mx-auto max-w-6xl px-4 py-10">
+        <div className="h-24 animate-pulse rounded-lg bg-muted" />
+      </main>
+    )
+  }
+
+  if (!session) {
+    return (
+      <main className="mx-auto max-w-md px-4 py-10">
+        <h1 className="text-balance text-2xl font-bold tracking-tight md:text-3xl">Gerenciador de Estoque de Roupas</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Entre com seu email e senha para continuar.</p>
+        <div className="mt-6">
+          <AuthForm />
+        </div>
+      </main>
+    )
+  }
 
   return (
     <div>
